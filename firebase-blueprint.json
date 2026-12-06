@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player career profile, currency, active vehicle, and driving settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "credits": { "type": "integer", "description": "In-game currency credits." },
+        "xp": { "type": "integer", "description": "Career experience points." },
+        "selectedCarId": { "type": "string", "description": "Document ID of the currently active garage car." },
+        "graphicsQuality": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "ULTRA"] },
+        "masterVolume": { "type": "number" },
+        "musicVolume": { "type": "number" },
+        "sfxVolume": { "type": "number" },
+        "controlMode": { "type": "string", "enum": ["WHEEL", "ARROWS"] },
+        "transmissionMode": { "type": "string", "enum": ["AUTOMATIC", "MANUAL"] },
+        "absEnabled": { "type": "boolean" },
+        "tcsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId", "displayName", "credits", "xp", "selectedCarId",
+        "graphicsQuality", "masterVolume", "musicVolume", "sfxVolume",
+        "controlMode", "transmissionMode", "absEnabled", "tcsEnabled",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "OwnedCar": {
+      "title": "OwnedCar",
+      "description": "A vehicle owned in the player's 3D garage with upgrades, paint, and wear state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "modelId": { "type": "string" },
+        "paintColor": { "type": "string" },
+        "rimStyle": { "type": "integer" },
+        "spoilerStyle": { "type": "integer" },
+        "bodyKit": { "type": "integer" },
+        "interiorTrim": { "type": "integer" },
+        "windowTint": { "type": "integer" },
+        "neonColor": { "type": "string" },
+        "engineLevel": { "type": "integer" },
+        "brakesLevel": { "type": "integer" },
+        "suspensionLevel": { "type": "integer" },
+        "damage": { "type": "number" },
+        "fuel": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "modelId", "paintColor", "rimStyle", "spoilerStyle",
+        "bodyKit", "interiorTrim", "engineLevel", "brakesLevel",
+        "suspensionLevel", "damage", "fuel", "odometerKm",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "MissionProgress": {
+      "title": "MissionProgress",
+      "description": "Best time, stars, and completion counts for career, race, parking, school, taxi, and delivery modes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "modeId": { "type": "string" },
+        "bestTimeSec": { "type": "number" },
+        "stars": { "type": "integer" },
+        "completions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "modeId", "bestTimeSec", "stars", "completions", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile, currency, and preferences."
+    },
+    "/users/{userId}/garage/{carId}": {
+      "schema": { "$ref": "#/entities/OwnedCar" },
+      "description": "Player's owned vehicles and customization states."
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/MissionProgress" },
+      "description": "Player's mission and challenge progression records."
+    }
+  }
+}

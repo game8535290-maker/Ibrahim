@@ -1,0 +1,6 @@
+{
+  "name": "Apex Drive",
+  "description": "Ultra-realistic 3D open-world car driving simulator with realistic vehicle physics, dynamic day/night weather, AI traffic, career missions, and a 3D customization garage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

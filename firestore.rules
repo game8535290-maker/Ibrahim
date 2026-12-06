@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.credits is int && data.credits >= 0 && data.credits <= 100000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             data.selectedCarId is string && isValidId(data.selectedCarId) &&
+             data.graphicsQuality in ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'] &&
+             data.masterVolume is number && data.masterVolume >= 0.0 && data.masterVolume <= 1.0 &&
+             data.musicVolume is number && data.musicVolume >= 0.0 && data.musicVolume <= 1.0 &&
+             data.sfxVolume is number && data.sfxVolume >= 0.0 && data.sfxVolume <= 1.0 &&
+             data.controlMode in ['WHEEL', 'ARROWS'] &&
+             data.transmissionMode in ['AUTOMATIC', 'MANUAL'] &&
+             data.absEnabled is bool &&
+             data.tcsEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedCar(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.modelId is string && isValidId(data.modelId) &&
+             data.paintColor is string && data.paintColor.size() == 7 && data.paintColor.matches('^#[0-9A-Fa-f]{6}$') &&
+             data.rimStyle is int && data.rimStyle >= 0 && data.rimStyle <= 4 &&
+             data.spoilerStyle is int && data.spoilerStyle >= 0 && data.spoilerStyle <= 3 &&
+             data.bodyKit is int && data.bodyKit >= 0 && data.bodyKit <= 2 &&
+             data.interiorTrim is int && data.interiorTrim >= 0 && data.interiorTrim <= 3 &&
+             (!('windowTint' in data) || (data.windowTint is int && data.windowTint >= 0 && data.windowTint <= 3)) &&
+             (!('neonColor' in data) || (data.neonColor is string && (data.neonColor == 'NONE' || (data.neonColor.size() == 7 && data.neonColor.matches('^#[0-9A-Fa-f]{6}$'))))) &&
+             data.engineLevel is int && data.engineLevel >= 1 && data.engineLevel <= 5 &&
+             data.brakesLevel is int && data.brakesLevel >= 1 && data.brakesLevel <= 5 &&
+             data.suspensionLevel is int && data.suspensionLevel >= 1 && data.suspensionLevel <= 5 &&
+             data.damage is number && data.damage >= 0.0 && data.damage <= 1.0 &&
+             data.fuel is number && data.fuel >= 0.0 && data.fuel <= 1.0 &&
+             data.odometerKm is number && data.odometerKm >= 0.0 && data.odometerKm <= 1000000.0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMissionProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.modeId is string && isValidId(data.modeId) &&
+             data.bestTimeSec is number && data.bestTimeSec >= 0.0 && data.bestTimeSec <= 86400.0 &&
+             data.stars is int && data.stars >= 0 && data.stars <= 3 &&
+             data.completions is int && data.completions >= 0 && data.completions <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'credits', 'xp', 'selectedCarId',
+                         'graphicsQuality', 'masterVolume', 'musicVolume', 'sfxVolume',
+                         'controlMode', 'transmissionMode', 'absEnabled', 'tcsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'credits', 'xp', 'selectedCarId',
+                         'graphicsQuality', 'masterVolume', 'musicVolume', 'sfxVolume',
+                         'controlMode', 'transmissionMode', 'absEnabled', 'tcsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'credits', 'xp', 'selectedCarId',
+                         'graphicsQuality', 'masterVolume', 'musicVolume', 'sfxVolume',
+                         'controlMode', 'transmissionMode', 'absEnabled', 'tcsEnabled',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /garage/{carId} {
+        allow get: if isOwner(userId) && isValidId(carId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(carId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'modelId', 'paintColor', 'rimStyle', 'spoilerStyle',
+                           'bodyKit', 'interiorTrim', 'engineLevel', 'brakesLevel',
+                           'suspensionLevel', 'damage', 'fuel', 'odometerKm',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'modelId', 'paintColor', 'rimStyle', 'spoilerStyle',
+                           'bodyKit', 'interiorTrim', 'windowTint', 'neonColor',
+                           'engineLevel', 'brakesLevel', 'suspensionLevel', 'damage', 'fuel',
+                           'odometerKm', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOwnedCar(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(carId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().modelId == existing().modelId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidOwnedCar(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'paintColor', 'rimStyle', 'spoilerStyle', 'bodyKit',
+                           'interiorTrim', 'windowTint', 'neonColor',
+                           'engineLevel', 'brakesLevel', 'suspensionLevel',
+                           'damage', 'fuel', 'odometerKm', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(carId);
+      }
+
+      match /missions/{missionId} {
+        allow get: if isOwner(userId) && isValidId(missionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(missionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'modeId', 'bestTimeSec', 'stars',
+                           'completions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'modeId', 'bestTimeSec', 'stars',
+                           'completions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMissionProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(missionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().modeId == existing().modeId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidMissionProgress(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bestTimeSec', 'stars', 'completions', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(missionId);
+      }
+    }
+  }
+}
